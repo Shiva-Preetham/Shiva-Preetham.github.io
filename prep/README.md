@@ -1,6 +1,14 @@
-# Interview Field Manual
+# Placement Studio and Interview Field Manual
 
 Live at **https://shiva-preetham.github.io/prep/**. It's a static site with no build step. Every page is a Markdown file in `content/`, so you edit Markdown and GitHub Pages redeploys in about a minute.
+
+## Daily practice
+
+The default landing page opens `today/`. The original sheet index is at `/prep/#/`; deep links to sheets, the matrix and quiz remain available.
+
+The studio is a buildless, device-local app. `today/database.js` stores the workspace atomically in IndexedDB, covering attempts, revision schedules, evidence, mock transcripts, plans and configuration. Only the public seed data ships with the site. Export and restore a JSON backup from Settings to move personal records across devices. Backups include the original Field Manual’s browser-local progress.
+
+The Field Manual screen controls planner tracks, maximum stage, weekly goals and preferred task. The daily plan is fixed once opened; Adjust time recalculates the remaining work. Completing a practice log credits its matching priority. Company tags link to a dated community dataset. Previously accepted coding problems are tracked separately from independently recalled solutions.
 
 ## Editing from a phone or laptop
 
