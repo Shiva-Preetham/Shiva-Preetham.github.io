@@ -154,11 +154,12 @@
       return false;
     });
   }
-  function all() {
+  function all(key = date()) {
+    const planningContext = { state, date: () => key };
     return [
-      ...DSA.candidates(ctx),
-      ...Learning.candidates(ctx),
-      ...Interview.candidates(ctx),
+      ...DSA.candidates(planningContext),
+      ...Learning.candidates(planningContext),
+      ...Interview.candidates(planningContext),
     ].filter((x) => x && x.title && x.ref);
   }
   function go(r, v = "") {
@@ -206,7 +207,7 @@
     const doneRefs = new Set(
       events.filter((e) => e.date === key).map((e) => e.category + "|" + e.ref),
     );
-    const pool = all().filter(
+    const pool = all(key).filter(
       (c) => eligible(c) && !doneRefs.has(c.category + "|" + c.ref),
     );
     const chosen = [],
@@ -280,10 +281,13 @@
     });
     return { minutes, tasks: chosen, breaks: Math.max(0, breaks), rest: false };
   }
+  function planFor(key) {
+    return state.days[key] ?? makePlan(key, state.settings.minutes);
+  }
   function dayPlan() {
     const k = date();
     if (!state.days[k]) {
-      state.days[k] = makePlan(k, state.settings.minutes);
+      state.days[k] = planFor(k);
       save();
     }
     return state.days[k];
@@ -504,6 +508,52 @@
     );
     return b;
   }
+  function tomorrowSection(key) {
+    const plan = planFor(key);
+    const section = el("section", null, "panel tomorrow");
+    const title = el("h2", "Tomorrow’s plan");
+    title.id = "tomorrow-heading";
+    section.setAttribute("aria-labelledby", title.id);
+    section.append(
+      title,
+      el(
+        "p",
+        pretty(key) +
+          " · " +
+          (plan.rest ? "Rest day" : plan.minutes + " min planned"),
+        "muted",
+      ),
+    );
+    if (plan.tasks.length) {
+      const list = el("ol", null, "tomorrow-tasks");
+      for (const task of plan.tasks) {
+        const item = el("li");
+        item.append(
+          div("", el("small", routes[task.category]), el("strong", task.title)),
+          el("span", task.minutes + " min", "duration"),
+        );
+        list.append(item);
+      }
+      section.append(list);
+      section.append(
+        el(
+          "small",
+          (plan.breaks ? plan.breaks + " min of breaks included. " : "") +
+            "Updates as you practise today.",
+        ),
+      );
+    } else {
+      section.append(
+        el(
+          "p",
+          plan.rest
+            ? "No practice scheduled."
+            : "No eligible tasks for this day.",
+        ),
+      );
+    }
+    return section;
+  }
   function reflect(plan) {
     const a = el("textarea"),
       b = el("textarea");
@@ -524,7 +574,7 @@
       el(
         "p",
         "Tomorrow’s suggested start: " +
-          (makePlan(shift(date(), 1), state.settings.minutes).tasks[0]?.title ||
+          (planFor(shift(date(), 1)).tasks[0]?.title ||
             "Choose your availability") +
           ".",
         "muted",
@@ -636,6 +686,7 @@
       root.append(
         btn("Daily reflection", () => reflect(plan), "edit page-section"),
       );
+    root.append(tomorrowSection(shift(k, 1)));
   }
 
   function manual(root) {
@@ -1276,12 +1327,31 @@
     $("#workspace").focus({ preventScroll: true });
   });
   let currentDay = date();
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && state && date() !== currentDay) {
+  function refreshDay() {
+    if (
+      !document.hidden &&
+      state &&
+      date() !== currentDay &&
+      !document.querySelector("dialog[open]")
+    ) {
       currentDay = date();
-      render();
+      if (route === "today") render();
     }
-  });
+  }
+  function scheduleMidnightRefresh() {
+    const next = new Date();
+    next.setHours(24, 0, 0, 0);
+    setTimeout(
+      () => {
+        refreshDay();
+        scheduleMidnightRefresh();
+      },
+      Math.max(1, next.getTime() - Date.now() + 50),
+    );
+  }
+  document.addEventListener("visibilitychange", refreshDay);
+  document.addEventListener("close", refreshDay, true);
+  scheduleMidnightRefresh();
   StudioDB.open()
     .then((s) => {
       state = s;
